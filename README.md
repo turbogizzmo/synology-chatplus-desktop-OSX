@@ -35,7 +35,7 @@ policies. See [provider details](docs/PROVIDERS.md).
 
 ## Status
 
-`0.7.2`. macOS is the only target of this repository. Builds are not notarized by
+`0.7.3`. macOS is the only target of this repository. Builds are not notarized by
 Apple, so macOS asks once before the first launch. Download the latest release from the
 [download page](https://turbogizzmo.github.io/synology-chatplus-desktop-OSX/).
 
