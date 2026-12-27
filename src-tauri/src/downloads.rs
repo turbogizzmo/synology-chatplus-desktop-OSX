@@ -352,12 +352,12 @@ pub fn attach(_: &AppHandle, _: &Webview, _: &str) -> tauri::Result<()> {
 }
 
 /// Running WKWebView downloads. The finished event carries only the source URL, so
-/// destinations are kept per URL; the same file may be downloading more than once.
+/// downloads of one URL can't be told apart: their names stay reserved until all finish.
 #[cfg(any(target_os = "macos", test))]
 #[derive(Default)]
 struct Transfers {
     names: Names,
-    destinations: std::collections::HashMap<String, Vec<PathBuf>>,
+    running: std::collections::HashMap<String, (usize, Vec<PathBuf>)>,
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -369,25 +369,23 @@ impl Transfers {
         exists: impl FnMut(&Path) -> std::io::Result<bool>,
     ) -> Result<PathBuf, &'static str> {
         let destination = self.names.reserve(suggested, exists)?;
-        self.destinations
-            .entry(url.to_owned())
-            .or_default()
-            .push(destination.clone());
+        let (count, destinations) = self.running.entry(url.to_owned()).or_default();
+        *count += 1;
+        destinations.push(destination.clone());
         Ok(destination)
     }
     /// False when this URL has no running download, such as one refused at the start.
     fn finish(&mut self, url: &str) -> bool {
-        let Some(running) = self.destinations.get_mut(url) else {
+        let Some((count, _)) = self.running.get_mut(url) else {
             return false;
         };
-        let destination = running.pop();
-        if running.is_empty() {
-            self.destinations.remove(url);
+        *count -= 1;
+        if *count == 0 {
+            for destination in self.running.remove(url).unwrap_or_default().1 {
+                self.names.release(&destination);
+            }
         }
-        if let Some(destination) = &destination {
-            self.names.release(destination);
-        }
-        destination.is_some()
+        true
     }
 }
 
@@ -486,6 +484,12 @@ mod tests {
         let second = transfers.start(url, &suggested, |_| Ok(false)).unwrap();
         assert_eq!(first, suggested);
         assert_eq!(second, suggested.with_file_name("report (1).pdf"));
+        assert!(transfers.finish(url));
+        // Either download may be the one still writing, so neither name is free yet.
+        assert_eq!(
+            transfers.start(url, &suggested, |_| Ok(false)).unwrap(),
+            suggested.with_file_name("report (2).pdf")
+        );
         assert!(transfers.finish(url));
         assert!(transfers.finish(url));
         assert!(!transfers.finish(url));
