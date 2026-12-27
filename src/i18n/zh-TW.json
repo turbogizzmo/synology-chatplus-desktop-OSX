@@ -448,5 +448,9 @@
   "load.reason.quickConnect": "無法解析 QuickConnect ID。請檢查 ID，以及伺服器上是否已啟用 QuickConnect。",
   "load.reason.other": "無法從 {host} 載入頁面。",
   "load.retry": "重試",
-  "load.edit": "編輯連線"
+  "load.edit": "編輯連線",
+  "download.finishedTitle": "下載完成",
+  "download.finishedBody": "檔案已儲存在「下載項目」檔案夾。",
+  "download.failed": "下載失敗，請再試一次。",
+  "download.startFailed": "無法儲存到「下載項目」檔案夾。請檢查該檔案夾後再試一次。"
 }

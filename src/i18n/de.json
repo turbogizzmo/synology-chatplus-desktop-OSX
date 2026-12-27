@@ -448,5 +448,9 @@
   "load.reason.quickConnect": "Die QuickConnect-ID konnte nicht aufgelöst werden. Prüfe die ID und ob QuickConnect auf dem Server aktiviert ist.",
   "load.reason.other": "Die Seite konnte nicht von {host} geladen werden.",
   "load.retry": "Erneut versuchen",
-  "load.edit": "Verbindung bearbeiten"
+  "load.edit": "Verbindung bearbeiten",
+  "download.finishedTitle": "Download abgeschlossen",
+  "download.finishedBody": "Die Datei befindet sich im Ordner „Downloads“.",
+  "download.failed": "Der Download ist fehlgeschlagen. Versuche es erneut.",
+  "download.startFailed": "Im Ordner „Downloads“ konnte nicht gespeichert werden. Prüfe den Ordner und versuche es erneut."
 }

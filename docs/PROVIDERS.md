@@ -324,4 +324,9 @@ save/download/cancel/retry/security UI. A narrow related popup may show same-ori
 blob attachments or exact Discord CDN /attachments/ URLs without navigating away
 from the originating view. Inline PDF/image previews use their native download
 button. Other external-document handling remains governed by navigation policy.
+On macOS, WKWebView performs the transfer in the same signed-in session and saves to
+the user's Downloads folder with the same filename safety and duplicate reservation.
+A notification reports completion without the filename; failures use the app's error
+message. Files WebKit can display, such as PDFs and images, download when the link or
+the server's Content-Disposition asks for it; otherwise they open in the view.
 Provider-specific live attachment acceptance remains pending. See the [download checklist](WINDOWS_ACCEPTANCE.md#current-reliability-pass-2026-10-07).

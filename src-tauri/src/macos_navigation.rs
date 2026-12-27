@@ -10,6 +10,10 @@
 //! to wry and through the app's trust checks unchanged. Every other delegate
 //! method is forwarded to wry untouched.
 //!
+//! It also turns responses the server marks `Content-Disposition: attachment` into
+//! downloads. wry only does so for types WebKit can't display, so a PDF or image
+//! attachment replaced the chat page instead of being saved.
+//!
 //! It also reports the first load to `load_state`: WebKit tells wry nothing when
 //! a page fails before committing (unreachable host, rejected certificate), so
 //! without it the view would stay blank with no explanation.
@@ -19,9 +23,10 @@ use objc2::{
     runtime::{AnyObject, ProtocolObject, Sel},
     sel, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly,
 };
-use objc2_foundation::{NSError, NSObject, NSObjectProtocol};
+use objc2_foundation::{ns_string, NSError, NSHTTPURLResponse, NSObject, NSObjectProtocol};
 use objc2_web_kit::{
-    WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate, WKWebView,
+    WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
+    WKNavigationResponse, WKNavigationResponsePolicy, WKWebView,
 };
 use std::{cell::RefCell, collections::HashMap};
 
@@ -56,6 +61,26 @@ define_class!(
                         .inner
                         .webView_decidePolicyForNavigationAction_decisionHandler(
                             webview, action, handler,
+                        )
+                }
+            }
+        }
+
+        #[unsafe(method(webView:decidePolicyForNavigationResponse:decisionHandler:))]
+        fn decide_response(
+            &self,
+            webview: &WKWebView,
+            response: &WKNavigationResponse,
+            handler: &block2::DynBlock<dyn Fn(WKNavigationResponsePolicy)>,
+        ) {
+            if attachment_response(response) {
+                handler.call((WKNavigationResponsePolicy::Download,));
+            } else {
+                unsafe {
+                    self.ivars()
+                        .inner
+                        .webView_decidePolicyForNavigationResponse_decisionHandler(
+                            webview, response, handler,
                         )
                 }
             }
@@ -129,6 +154,20 @@ fn subframe_load(action: &WKNavigationAction) -> bool {
     }
 }
 
+fn attachment_response(response: &WKNavigationResponse) -> bool {
+    unsafe { response.response() }
+        .downcast_ref::<NSHTTPURLResponse>()
+        .and_then(|http| http.valueForHTTPHeaderField(ns_string!("Content-Disposition")))
+        .is_some_and(|value| attachment_disposition(&value.to_string()))
+}
+
+fn attachment_disposition(value: &str) -> bool {
+    value
+        .split(';')
+        .next()
+        .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("attachment"))
+}
+
 thread_local! {
     // WebKit holds its navigation delegate weakly; keep one proxy per service view.
     static INSTALLED: RefCell<HashMap<String, Retained<FrameAwareNavigation>>> =
@@ -159,4 +198,27 @@ pub fn install(
     INSTALLED.with(|installed| {
         installed.borrow_mut().insert(label.to_string(), proxy);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::attachment_disposition;
+    #[test]
+    fn only_an_attachment_disposition_forces_a_download() {
+        for value in [
+            "attachment",
+            "Attachment; filename=\"a.pdf\"",
+            " attachment ;x=1",
+        ] {
+            assert!(attachment_disposition(value), "{value}");
+        }
+        for value in [
+            "",
+            "inline",
+            "inline; filename=\"attachment.pdf\"",
+            "attachments",
+        ] {
+            assert!(!attachment_disposition(value), "{value}");
+        }
+    }
 }

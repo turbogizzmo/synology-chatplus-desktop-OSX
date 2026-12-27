@@ -79,7 +79,7 @@ Navigation and popup rules are per provider. Same-origin popups reuse a service 
 allowed external HTTP(S) links use the user's browser according to settings. Origin
 rules are not a subresource firewall. TLS and updater signatures stay enabled.
 
-Authenticated attachment requests remain in the originating WebView2 session.
+Authenticated attachment requests remain in the originating WebView session.
 Download handling uses the platform pipeline, validates download destinations and
 does not copy cookies into a custom HTTP client or execute completed files.
 See [Windows download acceptance](WINDOWS_ACCEPTANCE.md#current-reliability-pass-2026-10-07).

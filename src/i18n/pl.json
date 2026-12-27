@@ -372,5 +372,9 @@
   "load.reason.quickConnect": "Nie udało się rozpoznać identyfikatora QuickConnect. Sprawdź identyfikator i czy QuickConnect jest włączony na serwerze.",
   "load.reason.other": "Nie udało się wczytać strony z {host}.",
   "load.retry": "Spróbuj ponownie",
-  "load.edit": "Edytuj połączenie"
+  "load.edit": "Edytuj połączenie",
+  "download.finishedTitle": "Pobieranie zakończone",
+  "download.finishedBody": "Plik znajduje się w folderze Pobrane.",
+  "download.failed": "Pobieranie nie powiodło się. Spróbuj ponownie.",
+  "download.startFailed": "Nie można zapisać w folderze Pobrane. Sprawdź folder i spróbuj ponownie."
 }

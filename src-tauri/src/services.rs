@@ -674,6 +674,11 @@ fn create(app: &AppHandle, service: &ServiceConfig) -> Result<(), String> {
         builder = builder
             .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
     }
+    // Windows observes WebView2 downloads after creation, in `downloads::attach`.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.on_download(crate::downloads::handle);
+    }
     if service.provider.definition().theme {
         builder = builder.initialization_script(format!(
             "window.__chatplusTheme = {};\n{}",

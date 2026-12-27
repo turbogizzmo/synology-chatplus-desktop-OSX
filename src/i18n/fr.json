@@ -448,5 +448,9 @@
   "load.reason.quickConnect": "L’ID QuickConnect n’a pas pu être résolu. Vérifiez l’ID et que QuickConnect est activé sur le serveur.",
   "load.reason.other": "La page n’a pas pu être chargée depuis {host}.",
   "load.retry": "Réessayer",
-  "load.edit": "Modifier la connexion"
+  "load.edit": "Modifier la connexion",
+  "download.finishedTitle": "Téléchargement terminé",
+  "download.finishedBody": "Le fichier se trouve dans votre dossier Téléchargements.",
+  "download.failed": "Le téléchargement a échoué. Réessayez.",
+  "download.startFailed": "Impossible d’enregistrer dans le dossier Téléchargements. Vérifiez le dossier et réessayez."
 }

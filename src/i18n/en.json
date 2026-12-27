@@ -372,5 +372,9 @@
   "load.reason.quickConnect": "The QuickConnect ID could not be resolved. Check the ID and that QuickConnect is enabled on the server.",
   "load.reason.other": "The page could not be loaded from {host}.",
   "load.retry": "Try again",
-  "load.edit": "Edit connection"
+  "load.edit": "Edit connection",
+  "download.finishedTitle": "Download finished",
+  "download.finishedBody": "The file is in your Downloads folder.",
+  "download.failed": "The download failed. Try again.",
+  "download.startFailed": "Could not save to your Downloads folder. Check the folder and try again."
 }

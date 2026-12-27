@@ -2,6 +2,23 @@
 
 All notable changes will be documented here. Versions follow Semantic Versioning.
 
+## 0.7.2 - downloads you can find
+
+### Fixed
+
+- Downloads on macOS now tell you when they finish or fail. They go to your
+  Downloads folder; previously they were saved there without any message.
+- A PDF, image or text file that the server sends as a download is now saved.
+  Previously it opened in place of the chat.
+- The GIF tab only fetches media hosted by KLIPY, and never sends your NAS
+  cookies with those requests.
+
+### Changed
+
+- First-run setup starts with Synology ChatPlus. Slack, Discord and Mattermost
+  are hidden from the Add service list unless you already use one or turn on
+  **Show other chat services** in Settings.
+
 ## 0.7.1 - no more blank page when a server can't be reached
 
 ### Fixed

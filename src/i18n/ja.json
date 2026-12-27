@@ -448,5 +448,9 @@
   "load.reason.quickConnect": "QuickConnect ID を解決できませんでした。ID と、サーバーで QuickConnect が有効になっているかを確認してください。",
   "load.reason.other": "{host} からページを読み込めませんでした。",
   "load.retry": "再試行",
-  "load.edit": "接続を編集"
+  "load.edit": "接続を編集",
+  "download.finishedTitle": "ダウンロード完了",
+  "download.finishedBody": "ファイルは「ダウンロード」フォルダにあります。",
+  "download.failed": "ダウンロードに失敗しました。もう一度お試しください。",
+  "download.startFailed": "「ダウンロード」フォルダに保存できませんでした。フォルダを確認して、もう一度お試しください。"
 }
