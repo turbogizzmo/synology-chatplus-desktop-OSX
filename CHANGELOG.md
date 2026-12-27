@@ -2,6 +2,13 @@
 
 All notable changes will be documented here. Versions follow Semantic Versioning.
 
+## Unreleased
+
+### Fixed
+
+- Download links that open in a new tab no longer do nothing. This affected some
+  links in Synology ChatPlus and all of them in classic Synology Chat.
+
 ## 0.7.2 - downloads you can find
 
 ### Fixed
