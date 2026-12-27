@@ -2,6 +2,15 @@
 
 All notable changes will be documented here. Versions follow Semantic Versioning.
 
+## Unreleased
+
+### Fixed
+
+- Downloads on macOS now tell you when they finish or fail. They go to your
+  Downloads folder; previously they were saved there without any message.
+- A PDF, image or text file that the server sends as a download is now saved.
+  Previously it opened in place of the chat.
+
 ## 0.7.1 - no more blank page when a server can't be reached
 
 ### Fixed

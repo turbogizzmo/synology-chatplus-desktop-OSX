@@ -1,19 +1,20 @@
-//! Attachment transfers stay in WebView2, including provider cookies and Windows download protection.
+//! Attachment transfers stay in the native WebView (WebView2 or WKWebView), including provider
+//! cookies and platform download protection.
 use crate::providers::{ProviderId, ServiceConfig};
 use tauri::{AppHandle, Webview};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use std::sync::{Mutex, OnceLock};
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
 };
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 const MAX_FILENAME_UNITS: usize = 224;
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn decode_filename(value: &str) -> String {
     let mut decoded = Vec::with_capacity(value.len());
     let mut bytes = value.bytes().peekable();
@@ -35,7 +36,7 @@ fn decode_filename(value: &str) -> String {
     String::from_utf8(decoded).unwrap_or_else(|_| value.into())
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn truncate_units(value: &str, limit: usize) -> String {
     let mut used = 0;
     value
@@ -47,7 +48,7 @@ fn truncate_units(value: &str, limit: usize) -> String {
         .collect()
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn filename_parts(value: &str) -> (&str, &str) {
     match value.rsplit_once('.') {
         Some((stem, extension)) if !stem.is_empty() && !extension.is_empty() => {
@@ -57,7 +58,7 @@ fn filename_parts(value: &str) -> (&str, &str) {
     }
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn safe_filename(value: &str) -> Result<String, &'static str> {
     let decoded = decode_filename(value);
     let cleaned: String = decoded
@@ -112,16 +113,16 @@ fn safe_filename(value: &str) -> Result<String, &'static str> {
     ))
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 #[derive(Default)]
 struct Names(HashSet<String>);
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn path_key(path: &Path) -> String {
     path.to_string_lossy().to_lowercase()
 }
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 impl Names {
     fn reserve(
         &mut self,
@@ -344,9 +345,97 @@ pub fn attach(app: &AppHandle, view: &Webview, service_id: &str) -> tauri::Resul
     })
 }
 
+// macOS registers `handle` while building each WebView instead; see `services::create` and `popup`.
 #[cfg(not(windows))]
 pub fn attach(_: &AppHandle, _: &Webview, _: &str) -> tauri::Result<()> {
     Ok(())
+}
+
+/// Running WKWebView downloads. The finished event carries only the source URL, so
+/// destinations are kept per URL; the same file may be downloading more than once.
+#[cfg(any(target_os = "macos", test))]
+#[derive(Default)]
+struct Transfers {
+    names: Names,
+    destinations: std::collections::HashMap<String, Vec<PathBuf>>,
+}
+
+#[cfg(any(target_os = "macos", test))]
+impl Transfers {
+    fn start(
+        &mut self,
+        url: &str,
+        suggested: &Path,
+        exists: impl FnMut(&Path) -> std::io::Result<bool>,
+    ) -> Result<PathBuf, &'static str> {
+        let destination = self.names.reserve(suggested, exists)?;
+        self.destinations
+            .entry(url.to_owned())
+            .or_default()
+            .push(destination.clone());
+        Ok(destination)
+    }
+    /// False when this URL has no running download, such as one refused at the start.
+    fn finish(&mut self, url: &str) -> bool {
+        let Some(running) = self.destinations.get_mut(url) else {
+            return false;
+        };
+        let destination = running.pop();
+        if running.is_empty() {
+            self.destinations.remove(url);
+        }
+        if let Some(destination) = &destination {
+            self.names.release(destination);
+        }
+        destination.is_some()
+    }
+}
+
+/// wry's default handler saves WKWebView downloads without telling anyone where they
+/// went or that they failed. wry suggests a path in the user's Downloads folder; WebKit does the transfer.
+#[cfg(target_os = "macos")]
+pub fn handle(view: Webview, event: tauri::webview::DownloadEvent<'_>) -> bool {
+    use tauri::{webview::DownloadEvent, Manager};
+    static TRANSFERS: OnceLock<Mutex<Transfers>> = OnceLock::new();
+    let transfers = || {
+        TRANSFERS
+            .get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    };
+    let app = view.app_handle();
+    match event {
+        DownloadEvent::Requested { url, destination } => {
+            let reserved = transfers().start(url.as_str(), destination, Path::try_exists);
+            match reserved {
+                Ok(path) => {
+                    *destination = path;
+                    true
+                }
+                Err(_) => {
+                    crate::shell::report(app, crate::i18n::t(app, "download.startFailed"));
+                    false
+                }
+            }
+        }
+        DownloadEvent::Finished { url, success, .. } => {
+            let running = transfers().finish(url.as_str());
+            if running && success {
+                // The attachment name can be private, so the banner leaves it out.
+                let _ = crate::macos_notifications::show(
+                    app,
+                    &crate::i18n::t(app, "download.finishedTitle"),
+                    &crate::i18n::t(app, "download.finishedBody"),
+                    false,
+                    None,
+                );
+            } else if running {
+                crate::shell::report(app, crate::i18n::t(app, "download.failed"));
+            }
+            true
+        }
+        _ => true,
+    }
 }
 
 pub fn popup(
@@ -359,7 +448,7 @@ pub fn popup(
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let configured = service.clone();
     let nav_app = app.clone();
-    let window = WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         format!("attachment-{}", NEXT.fetch_add(1, Ordering::Relaxed)),
         WebviewUrl::External("about:blank".parse().unwrap()),
@@ -377,8 +466,10 @@ pub fn popup(
             false
         }
     })
-    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-    .build()?;
+    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_download(handle);
+    let window = builder.build()?;
     attach(app, window.as_ref(), &service.id)?;
     Ok(window)
 }
@@ -386,6 +477,38 @@ pub fn popup(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn running_transfers_of_one_url_get_distinct_names_until_they_finish() {
+        let mut transfers = Transfers::default();
+        let suggested = std::env::temp_dir().join("report.pdf");
+        let url = "https://nas.example/file";
+        let first = transfers.start(url, &suggested, |_| Ok(false)).unwrap();
+        let second = transfers.start(url, &suggested, |_| Ok(false)).unwrap();
+        assert_eq!(first, suggested);
+        assert_eq!(second, suggested.with_file_name("report (1).pdf"));
+        assert!(transfers.finish(url));
+        assert!(transfers.finish(url));
+        assert!(!transfers.finish(url));
+        assert_eq!(
+            transfers.start(url, &suggested, |_| Ok(false)).unwrap(),
+            suggested
+        );
+    }
+    #[test]
+    fn refused_transfers_are_not_tracked_and_existing_files_are_kept() {
+        let mut transfers = Transfers::default();
+        let suggested = std::env::temp_dir().join("report.pdf");
+        let denied = |_: &Path| Err(std::io::ErrorKind::PermissionDenied.into());
+        assert!(transfers.start("blob:a", &suggested, denied).is_err());
+        assert!(!transfers.finish("blob:a"));
+        let kept = suggested.clone();
+        assert_eq!(
+            transfers
+                .start("blob:a", &suggested, |path| Ok(path == kept))
+                .unwrap(),
+            suggested.with_file_name("report (1).pdf")
+        );
+    }
     #[test]
     fn attachment_names_preserve_spaces_unicode_and_all_extensions() {
         for name in [

@@ -372,5 +372,9 @@
   "load.reason.quickConnect": "No se pudo resolver el ID de QuickConnect. Comprueba el ID y que QuickConnect esté activado en el servidor.",
   "load.reason.other": "No se pudo cargar la página desde {host}.",
   "load.retry": "Reintentar",
-  "load.edit": "Editar conexión"
+  "load.edit": "Editar conexión",
+  "download.finishedTitle": "Descarga completada",
+  "download.finishedBody": "El archivo está en la carpeta Descargas.",
+  "download.failed": "La descarga ha fallado. Inténtalo de nuevo.",
+  "download.startFailed": "No se pudo guardar en la carpeta Descargas. Comprueba la carpeta e inténtalo de nuevo."
 }
