@@ -583,7 +583,7 @@ fn reconcile_workspace(
 /// viewer saves through FileSaver.js, which treats a Mac WebKit without "Safari" as
 /// unable to name downloads: every file arrived as "Unknown" with no extension.
 #[cfg(any(target_os = "macos", test))]
-fn safari_user_agent(provider: crate::providers::ProviderId) -> Option<&'static str> {
+pub(crate) fn safari_user_agent(provider: crate::providers::ProviderId) -> Option<&'static str> {
     use crate::providers::ProviderId;
     matches!(
         provider,

@@ -466,7 +466,12 @@ pub fn popup(
     })
     .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
     #[cfg(target_os = "macos")]
-    let builder = builder.on_download(handle);
+    let mut builder = builder.on_download(handle);
+    // The opener's configuration does not carry its custom user agent.
+    #[cfg(target_os = "macos")]
+    if let Some(agent) = crate::services::safari_user_agent(service.provider) {
+        builder = builder.user_agent(agent);
+    }
     let window = builder.build()?;
     attach(app, window.as_ref(), &service.id)?;
     Ok(window)
