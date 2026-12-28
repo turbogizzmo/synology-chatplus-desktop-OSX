@@ -692,6 +692,12 @@ fn create(app: &AppHandle, service: &ServiceConfig) -> Result<(), String> {
     {
         builder = builder.initialization_script(include_str!("../arrow-keys.js"));
     }
+    // WebKit keeps only the last of several downloads clicked at once (ChatPlus's
+    // "Download all"); the script gives each its own frame so all are saved.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.initialization_script(include_str!("../download-frames.js"));
+    }
     // WKWebView has no web Notification API; the shim forwards to the native bridge.
     #[cfg(target_os = "macos")]
     if service.supports_notifications() {
