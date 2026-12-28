@@ -42,6 +42,14 @@ await build({
   target: "es2022",
   outfile: "src-tauri/arrow-keys.js",
 });
+// macOS-only injection for every provider: "Download all" saves every file, not just the last.
+await build({
+  entryPoints: ["src/theme/download-frames.ts"],
+  bundle: true,
+  format: "iife",
+  target: "es2022",
+  outfile: "src-tauri/download-frames.js",
+});
 // GIF tab: injected only for ChatPlus, which has no native GIF search.
 // The app-wide KLIPY key comes from the environment (a repository secret in the release
 // workflow) so it ships in the bundle without being committed; unset builds show a notice.

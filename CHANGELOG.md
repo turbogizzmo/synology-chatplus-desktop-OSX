@@ -2,6 +2,14 @@
 
 All notable changes will be documented here. Versions follow Semantic Versioning.
 
+## Unreleased
+
+### Fixed
+
+- **Download all** in Synology ChatPlus now saves every file in the message on
+  macOS. Previously only the last file was saved and the others were skipped
+  without any message.
+
 ## 0.7.3 - new-tab download links
 
 ### Fixed
