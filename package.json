@@ -26,7 +26,7 @@
     "linkedom": "^0.18.14",
     "prettier": "^3.9.9",
     "typescript": "~5.9.3",
-    "vite": "^7.3.7"
+    "vite": "^7.3.8"
   },
   "description": "Unofficial community macOS desktop client for Synology ChatPlus.",
   "author": "turbogizzmo",
