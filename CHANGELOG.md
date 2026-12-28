@@ -2,6 +2,14 @@
 
 All notable changes will be documented here. Versions follow Semantic Versioning.
 
+## 0.7.5 - viewer downloads keep their names
+
+### Fixed
+
+- Files downloaded from the Synology ChatPlus file viewer on macOS keep their name
+  and extension. Previously each one was saved to Downloads as "Unknown", which
+  looked as if nothing had been downloaded.
+
 ## 0.7.4 - Download all saves every file
 
 ### Fixed
