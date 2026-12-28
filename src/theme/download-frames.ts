@@ -22,8 +22,7 @@ export const framedDownload = (href: string, origin: string) => {
 
 export function installDownloadFrames(host: Window) {
   const { document } = host;
-  // Bubble phase, so a click the page cancelled or handled itself is left alone.
-  host.addEventListener("click", (event) => {
+  const repeatInFrame = (event: Event) => {
     if (event.defaultPrevented) return;
     const anchor = (event.target as Element | null)?.closest?.(
       "a[download][href]",
@@ -45,7 +44,17 @@ export function installDownloadFrames(host: Window) {
     event.preventDefault();
     copy.click();
     host.setTimeout(() => frame.remove(), FRAME_LIFETIME_MS);
-  });
+  };
+  // This script loads before the page's own. Re-adding the handler as each click
+  // starts puts it after every page listener, so a click the page cancels is left alone.
+  host.addEventListener(
+    "click",
+    () => {
+      host.removeEventListener("click", repeatInFrame);
+      host.addEventListener("click", repeatInFrame);
+    },
+    true,
+  );
 }
 
 if (typeof window !== "undefined" && window.top === window) {

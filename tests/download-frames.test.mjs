@@ -34,13 +34,18 @@ function page() {
     }
     return element;
   };
-  let listener;
-  installDownloadFrames({
+  const capture = [];
+  let bubble = [];
+  const host = {
     document,
     location: { origin: ORIGIN },
-    addEventListener: (_, handler) => (listener = handler),
+    addEventListener: (_, handler, useCapture) =>
+      (useCapture ? capture : bubble).push(handler),
+    removeEventListener: (_, handler) =>
+      (bubble = bubble.filter((item) => item !== handler)),
     setTimeout: () => 0,
-  });
+  };
+  installDownloadFrames(host);
   const click = (attributes, defaultPrevented = false) => {
     const anchor = create("a");
     for (const [name, value] of Object.entries(attributes))
@@ -50,10 +55,11 @@ function page() {
       defaultPrevented,
       preventDefault: () => (event.defaultPrevented = true),
     };
-    listener(event);
+    for (const handler of capture) handler(event);
+    for (const handler of [...bubble]) handler(event);
     return event.defaultPrevented;
   };
-  return { click, frames };
+  return { click, frames, host };
 }
 
 test("every download of one Download all loop gets its own frame", () => {
@@ -77,6 +83,15 @@ test("ordinary links, cancelled clicks and other origins are untouched", () => {
   assert.equal(click({ href: "https://evil.example/a", download: "a" }), false);
   click({ href: `${ORIGIN}/a`, download: "a" }, true);
   assert.equal(frames.length, 0);
+});
+
+test("a page listener added later can still cancel the download", () => {
+  const { click, frames, host } = page();
+  click({ href: `${ORIGIN}/a`, download: "a" });
+  assert.equal(frames.length, 1);
+  host.addEventListener("click", (event) => event.preventDefault());
+  click({ href: `${ORIGIN}/b`, download: "b" });
+  assert.equal(frames.length, 1);
 });
 
 test("only same-origin files and blobs are framed", () => {
