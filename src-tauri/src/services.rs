@@ -579,6 +579,21 @@ fn reconcile_workspace(
     }
     show()
 }
+/// WKWebView's own user agent plus the Safari token it leaves out. The ChatPlus file
+/// viewer saves through FileSaver.js, which treats a Mac WebKit without "Safari" as
+/// unable to name downloads: every file arrived as "Unknown" with no extension.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn safari_user_agent(provider: crate::providers::ProviderId) -> Option<&'static str> {
+    use crate::providers::ProviderId;
+    matches!(
+        provider,
+        ProviderId::SynologyChatplus | ProviderId::SynologyChat
+    )
+    .then_some(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15",
+    )
+}
+
 fn create(app: &AppHandle, service: &ServiceConfig) -> Result<(), String> {
     let session = ServiceSession::new(service);
     let service = &session.config;
@@ -674,6 +689,10 @@ fn create(app: &AppHandle, service: &ServiceConfig) -> Result<(), String> {
         builder = builder
             .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
     }
+    #[cfg(target_os = "macos")]
+    if let Some(agent) = safari_user_agent(service.provider) {
+        builder = builder.user_agent(agent);
+    }
     // Windows observes WebView2 downloads after creation, in `downloads::attach`.
     #[cfg(target_os = "macos")]
     {
@@ -743,4 +762,32 @@ fn create(app: &AppHandle, service: &ServiceConfig) -> Result<(), String> {
         .map_err(|_| "Could not attach service bridge.")?;
     crate::menu::restore_zoom(app, &view).map_err(|_| "Could not restore zoom.")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod user_agent_tests {
+    use super::safari_user_agent;
+    use crate::providers::ProviderId;
+
+    #[test]
+    fn synology_pages_can_name_viewer_downloads() {
+        for provider in [ProviderId::SynologyChatplus, ProviderId::SynologyChat] {
+            let agent = safari_user_agent(provider).unwrap();
+            // FileSaver.js drops the filename for Macintosh + AppleWebKit without Safari.
+            for token in ["Macintosh", "AppleWebKit/", "Version/", "Safari/"] {
+                assert!(agent.contains(token), "{token}");
+            }
+        }
+    }
+
+    #[test]
+    fn other_services_keep_the_webkit_user_agent() {
+        for provider in [
+            ProviderId::Slack,
+            ProviderId::Discord,
+            ProviderId::Mattermost,
+        ] {
+            assert!(safari_user_agent(provider).is_none());
+        }
+    }
 }
