@@ -45,6 +45,9 @@ winreg = "0.55"
 # Same objc2 stack wry already links; used for the WKScriptMessageHandler bridge and
 # UNUserNotificationCenter delivery.
 [target.'cfg(target_os = "macos")'.dependencies]
+# The version Tauri already links. Only adds element fullscreen (videos and images in
+# the provider's viewer), which WKWebView leaves off unless this feature is set.
+wry = { version = "0.55.1", default-features = false, features = ["fullscreen"] }
 block2 = "0.6.2"
 objc2 = "0.6.4"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSDate", "NSDictionary", "NSError", "NSHTTPCookie", "NSObject", "NSString", "NSURL", "NSURLResponse"] }
