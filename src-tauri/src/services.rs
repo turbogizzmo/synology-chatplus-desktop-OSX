@@ -60,6 +60,75 @@ pub fn external(app: &AppHandle, url: &url::Url) {
         let _ = app.opener().open_url(url.as_str(), None::<&str>);
     }
 }
+/// Where a page's `window.open` or new-tab link goes.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Opened {
+    /// A download the provider opens in a window of its own.
+    Attachment,
+    /// Another page of the same server, such as a meeting or a DSM app.
+    Window,
+    /// A provider page that replaces the service view.
+    ServiceView,
+    /// Anything else leaves for the default browser.
+    Browser,
+}
+
+/// `service.url` must be the address in use (see `quickconnect::effective`).
+pub(crate) fn opened(service: &ServiceConfig, target: &url::Url) -> Opened {
+    use crate::providers::ProviderId;
+    if crate::downloads::attachment_popup(service, target) {
+        Opened::Attachment
+    } else if !service.provider.allows(&service.url, target) {
+        Opened::Browser
+    } else if matches!(
+        service.provider,
+        ProviderId::SynologyChatplus | ProviderId::SynologyChat
+    ) {
+        // ChatPlus keeps the window it opens for a meeting and talks to it; loading
+        // the meeting over the chat lost both.
+        Opened::Window
+    } else {
+        Opened::ServiceView
+    }
+}
+
+pub(crate) fn open_request(
+    app: &AppHandle,
+    service: &ServiceConfig,
+    target: url::Url,
+    features: tauri::webview::NewWindowFeatures,
+) -> tauri::webview::NewWindowResponse<tauri::Wry> {
+    use tauri::webview::NewWindowResponse;
+    let trusted = ServiceConfig {
+        url: crate::quickconnect::effective(app, service),
+        ..service.clone()
+    };
+    let kind = opened(&trusted, &target);
+    match kind {
+        Opened::Attachment | Opened::Window => {
+            match crate::downloads::popup(app, &trusted, features, kind) {
+                Ok(window) => return NewWindowResponse::Create { window },
+                Err(_) => crate::shell::report(
+                    app,
+                    if kind == Opened::Attachment {
+                        "Could not open the attachment. Try the download again."
+                    } else {
+                        "Could not open the window. Try again."
+                    }
+                    .into(),
+                ),
+            }
+        }
+        Opened::ServiceView => {
+            if let Some(view) = app.get_webview(&label(&service.id)) {
+                let _ = view.navigate(target);
+            }
+        }
+        Opened::Browser => external(app, &target),
+    }
+    NewWindowResponse::Deny
+}
+
 pub fn layout(app: &AppHandle) {
     let Some(window) = app.get_window("main") else {
         return;
@@ -635,30 +704,7 @@ fn create(app: &AppHandle, service: &ServiceConfig) -> Result<(), String> {
             }
         })
         .on_new_window(move |target, features| {
-            let trusted = ServiceConfig {
-                url: crate::quickconnect::effective(&popup_app, &popup_service),
-                ..popup_service.clone()
-            };
-            if crate::downloads::attachment_popup(&trusted, &target) {
-                return match crate::downloads::popup(&popup_app, &trusted, features) {
-                    Ok(window) => tauri::webview::NewWindowResponse::Create { window },
-                    Err(_) => {
-                        crate::shell::report(
-                            &popup_app,
-                            "Could not open the attachment. Try the download again.".into(),
-                        );
-                        tauri::webview::NewWindowResponse::Deny
-                    }
-                };
-            }
-            if popup_service.provider.allows(&trusted.url, &target) {
-                if let Some(view) = popup_app.get_webview(&label(&popup_service.id)) {
-                    let _ = view.navigate(target);
-                }
-            } else {
-                external(&popup_app, &target);
-            }
-            tauri::webview::NewWindowResponse::Deny
+            open_request(&popup_app, &popup_service, target, features)
         })
         .on_page_load(move |_, payload| match payload.event() {
             tauri::webview::PageLoadEvent::Started => {
@@ -762,6 +808,74 @@ fn create(app: &AppHandle, service: &ServiceConfig) -> Result<(), String> {
         .map_err(|_| "Could not attach service bridge.")?;
     crate::menu::restore_zoom(app, &view).map_err(|_| "Could not restore zoom.")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod opened_tests {
+    use super::{opened, Opened};
+    use crate::providers::{NotificationColor, ProviderId, ServiceConfig};
+
+    fn service(provider: ProviderId, url: &str) -> ServiceConfig {
+        ServiceConfig {
+            id: "test".into(),
+            provider,
+            name: "test".into(),
+            url: url.into(),
+            enabled: true,
+            notifications: true,
+            notification_color: NotificationColor::Auto,
+        }
+    }
+    fn kind(service: &ServiceConfig, target: &str) -> Opened {
+        opened(service, &target.parse().unwrap())
+    }
+
+    #[test]
+    fn synology_pages_of_the_same_server_get_their_own_window() {
+        for provider in [ProviderId::SynologyChatplus, ProviderId::SynologyChat] {
+            let nas = service(provider, "https://nas.example:5001/");
+            for target in [
+                "https://nas.example:5001/meet/authed/room?id=1",
+                "https://nas.example:5001/?launchApp=SYNO.SDS.Drive.Application",
+            ] {
+                assert_eq!(kind(&nas, target), Opened::Window, "{target}");
+            }
+            assert_eq!(
+                kind(&nas, "blob:https://nas.example:5001/id"),
+                Opened::Attachment
+            );
+        }
+    }
+
+    #[test]
+    fn other_servers_leave_for_the_browser() {
+        let nas = service(ProviderId::SynologyChatplus, "https://nas.example:5001/");
+        for target in [
+            "https://nas.example/meet/room",
+            "http://nas.example:5001/meet/room",
+            "https://meet.example:5001/room",
+            "https://user:secret@nas.example:5001/meet/room",
+            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+            "blob:https://other.example/id",
+            "file:///etc/hosts",
+        ] {
+            assert_eq!(kind(&nas, target), Opened::Browser, "{target}");
+        }
+    }
+
+    #[test]
+    fn other_providers_keep_loading_their_pages_in_the_service_view() {
+        let discord = service(ProviderId::Discord, "https://discord.com/app");
+        assert_eq!(
+            kind(&discord, "https://discord.com/channels/1/2"),
+            Opened::ServiceView
+        );
+        assert_eq!(
+            kind(&discord, "https://cdn.discordapp.com/attachments/1/2/a.pdf"),
+            Opened::Attachment
+        );
+        assert_eq!(kind(&discord, "https://example.com/"), Opened::Browser);
+    }
 }
 
 #[cfg(test)]

@@ -440,12 +440,19 @@ pub fn popup(
     app: &AppHandle,
     service: &ServiceConfig,
     features: tauri::webview::NewWindowFeatures,
+    kind: crate::services::Opened,
 ) -> tauri::Result<tauri::WebviewWindow> {
+    use crate::services::Opened;
     use std::sync::atomic::{AtomicU64, Ordering};
     use tauri::{WebviewUrl, WebviewWindowBuilder};
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let configured = service.clone();
+    let opener = service.clone();
     let nav_app = app.clone();
+    let open_app = app.clone();
+    // A page window (a meeting, a DSM app) may move around its own server and open
+    // further windows; an attachment window may only show the attachment.
+    let pages = kind == Opened::Window;
     let builder = WebviewWindowBuilder::new(
         app,
         format!("attachment-{}", NEXT.fetch_add(1, Ordering::Relaxed)),
@@ -454,17 +461,31 @@ pub fn popup(
     // Swiph3l: The popup must use the opener's WebView2 environment/profile;
     // a fresh profile would lose authentication and blob attachment access.
     .window_features(features)
-    .title("ChatPlus Desktop - Attachment")
-    .inner_size(900., 650.)
+    .title(if pages {
+        "ChatPlus Desktop"
+    } else {
+        "ChatPlus Desktop - Attachment"
+    })
+    .inner_size(
+        if pages { 1100. } else { 900. },
+        if pages { 720. } else { 650. },
+    )
     .on_navigation(move |target| {
-        if target.as_str() == "about:blank" || attachment_popup(&configured, target) {
+        if target.as_str() == "about:blank" || crate::services::opened(&configured, target) == kind
+        {
             true
         } else {
             crate::services::external(&nav_app, target);
             false
         }
     })
-    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+    .on_new_window(move |target, features| {
+        if pages {
+            crate::services::open_request(&open_app, &opener, target, features)
+        } else {
+            tauri::webview::NewWindowResponse::Deny
+        }
+    });
     #[cfg(target_os = "macos")]
     let mut builder = builder.on_download(handle);
     // The opener's configuration does not carry its custom user agent.

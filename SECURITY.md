@@ -30,7 +30,9 @@ HTTPS, enforce version/channel policy and require valid signatures before instal
 Only local application windows can invoke these operations. The future release
 workflow is disabled; it has not uploaded installers or published releases.
 
-Camera and microphone use the webview/OS permission behavior. Windows browser
+Camera and microphone use the webview/OS permission behavior. On macOS the app is
+signed with the audio-input and camera entitlements; macOS asks before the first use
+and the choice can be changed in System Settings > Privacy & Security. Windows browser
 notifications are bridged only from the exact configured server origin, with
 delivery controlled by the explicit desktop-notification preference and OS status.
 Only that origin's notification permission may be allowed by the saved preference

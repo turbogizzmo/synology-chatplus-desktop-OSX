@@ -2,6 +2,16 @@
 
 All notable changes will be documented here. Versions follow Semantic Versioning.
 
+## Unreleased
+
+### Fixed
+
+- Calls and meetings can use the microphone and camera. macOS asks for each the
+  first time; before, it refused without asking.
+- Joining a meeting or opening another Synology app from ChatPlus opens it in its
+  own window. Before, it loaded in place of the chat.
+- Videos and images in the file viewer can go fullscreen.
+
 ## 0.7.5 - viewer downloads keep their names
 
 ### Fixed
